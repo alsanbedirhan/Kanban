@@ -8,8 +8,8 @@ Kanflow is a Kanban task board built with ASP.NET Core and vanilla JavaScript. O
 
 ### Boards & cards
 - Drag-and-drop cards between columns (SortableJS)
-- Rich card descriptions (Quill), due dates, highlight/calendar colors, assignees
-- Calendar view for cards with due dates (FullCalendar)
+- Rich card descriptions (Quill), optional start and due dates (due today/tomorrow is highlighted), calendar colors, assignees
+- Calendar view for cards that have a start or due date (FullCalendar)
 - Card search (`/`) and quick new-card shortcut (`N`)
 - Optimistic drag-and-drop with rollback on failure
 - Any board member can move, edit, or delete a card; a **private** card can be changed only by its creator and its assignee. Only the creator can make a card private or public again
@@ -42,7 +42,8 @@ Kanflow is a Kanban task board built with ASP.NET Core and vanilla JavaScript. O
 - Due-date chips on cards ("Due tomorrow", "2 days overdue"); columns load more cards automatically while scrolling
 - Installable PWA (`manifest.json`, theme color, app icons incl. a padded maskable icon)
 - Service worker (`wwwroot/sw.js`): caches static assets (libraries, versioned CSS/JS, icons) and shows `offline.html` when the app is opened without a connection; pages, API calls, SignalR and auth are never cached. Bump `CACHE` in `sw.js` to clear old caches
-- Offline detection toasts (connection lost / back online)
+- Offline detection toasts (connection lost / back online); at most three toasts are on screen and repeats are skipped
+- Note of the day: an info button in the header shows a short title and paragraph written by Claude (`claude-opus-5-5`) once per day. The title pops up on the first visit of the day, a red dot stays until the note is opened, and the text is cached in memory and in `App_Data/daily-insight.json`. Without `Anthropic:ApiKey` (or if the call fails) a built-in list is used
 - Central exception handler (`ApiExceptionHandler`): errors are logged and API calls get a JSON `{ success, errorMessage }` response
 
 ### Limits
@@ -68,6 +69,7 @@ Kanflow is a Kanban task board built with ASP.NET Core and vanilla JavaScript. O
 | Auth | Cookie authentication + security stamp validation |
 | Realtime | ASP.NET Core SignalR |
 | Email | Azure Communication Email |
+| AI | Anthropic C# SDK (Claude) for the note of the day |
 | Frontend | Vanilla JS (ES6+), SweetAlert2, Quill, FullCalendar, SortableJS, DOMPurify, SignalR client |
 | Security | CSRF (antiforgery), HSTS, CSP, host filtering, rate limiting, HtmlSanitizer, DOMPurify |
 
@@ -80,7 +82,7 @@ Kanban/
 ├── Hubs/              SignalR BoardHub (live board/notification updates)
 ├── Models/            DTOs, view models, ServiceResult
 ├── Repositories/      Data access
-├── Services/          Business logic (Kanban, User, Email, Turnstile, BoardNotifier)
+├── Services/          Business logic (Kanban, User, Email, Turnstile, BoardNotifier, DailyInsight)
 ├── Security/          Input sanitization, OTP/login limits, avatar whitelist
 ├── Views/Home/        SPA shell (Index.cshtml)
 ├── wwwroot/           site.js, site.css, icons, manifest.json
@@ -97,6 +99,7 @@ Avatar filenames are whitelisted in `Security/AvatarNames.cs` and loaded from `w
 - SQL Server (local or remote)
 - Azure Communication Email connection string (for OTP and invites)
 - Cloudflare Turnstile site key + secret key
+- Anthropic API key for the note of the day (optional)
 
 ## Configuration
 
@@ -128,6 +131,9 @@ The committed `appsettings.json` only sets `AllowedHosts` and lists the other se
   },
   "DataProtection": {
     "KeysPath": "C:\\ProgramData\\Kanflow\\DataProtection-Keys"
+  },
+  "Anthropic": {
+    "ApiKey": "<anthropic-api-key>"
   }
 }
 ```
@@ -143,6 +149,7 @@ The committed `appsettings.json` only sets `AllowedHosts` and lists the other se
 | `TurnstileSettings:SiteKey` | Rendered in the login/register/OTP modals |
 | `TurnstileSettings:SecretKey` | Server-side Turnstile verification |
 | `DataProtection:KeysPath` | Persistent antiforgery/auth cookie keys (see below) |
+| `Anthropic:ApiKey` | Claude API key for the note of the day; falls back to the `ANTHROPIC_API_KEY` environment variable. Optional: without it a built-in list is used |
 
 Board invite JWTs expire after `JwtSettings:InviteExpireHours` (default **72 hours**).
 

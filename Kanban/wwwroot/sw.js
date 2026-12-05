@@ -1,7 +1,7 @@
 'use strict';
 
 // Bump to drop every cached file on the next activation.
-const CACHE = 'kanflow-static-v3';
+const CACHE = 'kanflow-static-v4';
 const OFFLINE_URL = '/offline.html';
 const PRECACHE = [OFFLINE_URL, '/icons/icon-192.png', '/favicon.svg'];
 

@@ -83,27 +83,26 @@ namespace Kanban.Services
         public async Task<ServiceResult> GenerateAndSaveVerifyCode(string email, string purpose = "register")
         {
             var existing = await _userRepository.GetByEmail(email);
-            if (purpose == "register")
-            {
-                if (existing != null && existing.IsActive)
-                    return ServiceResult.Fail("A user with this email already exists.");
-            }
-            else if (purpose == "reset")
-            {
-                if (existing == null || !existing.IsActive)
-                    return ServiceResult.Ok();
-            }
+            var accountExists = existing != null && existing.IsActive;
+            if (purpose == "reset" && !accountExists)
+                return ServiceResult.Ok();
             if (await _userRepository.VerifyCountToday(email) >= MaxVerificationCodesPerDay)
             {
                 return ServiceResult.Fail("Daily limit exceeded.");
             }
+            // Registering an existing email answers like a normal sign-up; the owner gets a notice instead of a code.
+            var registerExisting = purpose == "register" && accountExists;
             string code = GenerateOtpCode();
-            if (!await _mailService.SendVerificationCode(email, code))
+            var sent = registerExisting
+                ? await _mailService.SendAccountExists(email)
+                : await _mailService.SendVerificationCode(email, code);
+            if (!sent)
             {
                 return ServiceResult.Fail("We couldn't send the email right now. Please try again later.");
             }
-            await _userRepository.SaveVerifyCode(email, HashOtp(code));
-            ClearOtpFailures(email);
+            // The notice is stored as an already-used row: it counts toward the daily limit but can't replace a pending code.
+            await _userRepository.SaveVerifyCode(email, HashOtp(code), isUsed: registerExisting);
+            if (!registerExisting) ClearOtpFailures(email);
             return ServiceResult.Ok();
         }
 

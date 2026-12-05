@@ -50,6 +50,15 @@ namespace Kanban.Controllers
         [AllowAnonymous]
         public IActionResult Terms() => View();
 
+        [HttpGet("/daily-insight")]
+        [AllowAnonymous]
+        [EnableRateLimiting("api")]
+        public async Task<IActionResult> DailyInsight([FromServices] IDailyInsightService dailyInsightService)
+        {
+            Response.Headers["X-Robots-Tag"] = "noindex";
+            return Ok(ServiceResult<DailyInsight>.Ok(await dailyInsightService.GetToday(HttpContext.RequestAborted)));
+        }
+
         [HttpPost]
         [AllowAnonymous]
         [EnableRateLimiting("auth")]

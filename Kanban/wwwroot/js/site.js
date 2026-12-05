@@ -280,8 +280,15 @@ function showToast(title, kind = 'info', timer = 2500) {
         document.body.appendChild(host);
     }
 
+    // A flaky connection can fire the same error over and over; keep the stack short.
+    const MAX_TOASTS = 3;
+    const shown = [...host.children].filter(t => !t.classList.contains('is-leaving'));
+    if (shown.some(t => t.dataset.key === `${kind}|${title}`)) return;
+    shown.slice(0, Math.max(0, shown.length - MAX_TOASTS + 1)).forEach(dismissToast);
+
     const el = document.createElement('div');
     const type = icons[kind] ? kind : 'info';
+    el.dataset.key = `${kind}|${title}`;
     el.className = `kf-toast kf-toast--${type}`;
     el.innerHTML = `
         <span class="kf-toast-icon" aria-hidden="true">${icon(icons[type])}</span>
@@ -289,10 +296,14 @@ function showToast(title, kind = 'info', timer = 2500) {
     host.appendChild(el);
 
     requestAnimationFrame(() => el.classList.add('is-visible'));
-    setTimeout(() => {
-        el.classList.remove('is-visible');
-        setTimeout(() => el.remove(), 300);
-    }, timer);
+    setTimeout(() => dismissToast(el), timer);
+}
+
+function dismissToast(el) {
+    if (el.classList.contains('is-leaving')) return;
+    el.classList.add('is-leaving');
+    el.classList.remove('is-visible');
+    setTimeout(() => el.remove(), 300);
 }
 
 function cardDisplayTitle(card) {
@@ -534,14 +545,13 @@ function readSwalOtpCode(container) {
     return code;
 }
 
-function isSafeHexColor(color) {
-    return /^#[0-9A-Fa-f]{6}$/.test(color || '');
-}
-
 function setupOfflineDetection() {
     if (!navigator.onLine) showToast('You are offline', 'warning', 4000);
     window.addEventListener('offline', () => showToast('Connection lost', 'error', 4000));
-    window.addEventListener('online', () => showToast('Back online', 'success', 2000));
+    window.addEventListener('online', () => {
+        document.querySelectorAll('#kf-toast-host .kf-toast--error, #kf-toast-host .kf-toast--warning').forEach(dismissToast);
+        showToast('Back online', 'success', 2000);
+    });
 }
 
 function registerServiceWorker() {
@@ -1398,6 +1408,7 @@ function updateAuthUI(showDemo = true) {
         const avatarPath = getAvatarPath(AppState.currentUser.avatar || 'def');
 
         area.innerHTML = `
+            ${dailyInsightButtonHtml()}
             <div id="header-avatar-wrap" class="header-avatar-wrap" title="Menu">
                 <img src="${avatarPath}" id="header-avatar-img" class="header-avatar-img" alt="">
                 <span id="nav-badge" class="notification-badge"></span>
@@ -1430,7 +1441,7 @@ function updateAuthUI(showDemo = true) {
     } else {
         if (showDemo) showDemoBoard();
 
-        area.innerHTML = `<button id="header-login-btn" class="btn btn-primary btn-login-header" type="button" title="Login" aria-label="Login">${UI_ICON.login}</button>`;
+        area.innerHTML = `${dailyInsightButtonHtml()}<button id="header-login-btn" class="btn btn-primary btn-login-header" type="button" title="Login" aria-label="Login">${UI_ICON.login}</button>`;
         authSection.innerHTML = `
             <button type="button" id="sidebar-login-btn" class="btn btn-primary btn-block">${UI_ICON.login} Login</button>
             <button type="button" id="sidebar-register-btn" class="btn btn-secondary btn-block">${UI_ICON.register} Register</button>
@@ -1445,6 +1456,149 @@ function updateAuthUI(showDemo = true) {
             if (sidebarRegisterBtn) sidebarRegisterBtn.addEventListener('click', () => openRegisterModal());
         }, 0);
     }
+
+    setupDailyInsight();
+}
+
+// Note of the day: the title pops up under the info button once a day; the red dot stays until the note is read.
+const DAILY_INSIGHT_SHOWN_KEY = 'kanflow:insightShown';
+const DAILY_INSIGHT_READ_KEY = 'kanflow:insightRead';
+const DAILY_INSIGHT_LANG_KEY = 'kanflow:insightLang';
+const DailyInsight = { data: null, request: null, listenersAttached: false };
+
+function readStorage(key) {
+    try { return localStorage.getItem(key); } catch { return null; }
+}
+
+function writeStorage(key, value) {
+    try { localStorage.setItem(key, value); } catch { }
+}
+
+function dailyInsightButtonHtml() {
+    return `
+        <div class="daily-insight" id="dailyInsight">
+            <button type="button" class="topbar-icon-btn daily-insight-btn" id="dailyInsightBtn"
+                    title="Note of the day" aria-label="Note of the day" aria-expanded="false">${icon('info')}</button>
+            <span class="notification-badge" id="dailyInsightDot"></span>
+        </div>`;
+}
+
+function loadDailyInsight() {
+    DailyInsight.request ??= fetchWithTimeout('/daily-insight', { headers: { Accept: 'application/json' } })
+        .then(res => res.ok ? res.json() : null)
+        .then(json => {
+            if (json?.success && json.data?.title) DailyInsight.data = json.data;
+            return DailyInsight.data;
+        })
+        .catch(() => null);
+    return DailyInsight.request;
+}
+
+async function setupDailyInsight() {
+    const btn = document.getElementById('dailyInsightBtn');
+    if (!btn) return;
+    btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (document.querySelector('.daily-insight-pop')) closeDailyInsight();
+        else openDailyInsight(true);
+    });
+
+    if (!DailyInsight.listenersAttached) {
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('#dailyInsight')) closeDailyInsight();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeDailyInsight();
+        });
+        DailyInsight.listenersAttached = true;
+    }
+
+    const insight = await loadDailyInsight();
+    if (!insight || !document.getElementById('dailyInsightBtn')) {
+        document.getElementById('dailyInsight')?.remove();
+        return;
+    }
+    updateDailyInsightDot();
+
+    if (readStorage(DAILY_INSIGHT_SHOWN_KEY) !== insight.date) {
+        writeStorage(DAILY_INSIGHT_SHOWN_KEY, insight.date);
+        openDailyInsight(false);
+    }
+}
+
+function updateDailyInsightDot() {
+    const dot = document.getElementById('dailyInsightDot');
+    const insight = DailyInsight.data;
+    if (!dot || !insight) return;
+    const unread = readStorage(DAILY_INSIGHT_READ_KEY) !== insight.date;
+    dot.style.display = unread ? 'block' : 'none';
+    dot.classList.toggle('pulse', unread);
+}
+
+function openDailyInsight(expanded) {
+    const wrap = document.getElementById('dailyInsight');
+    const insight = DailyInsight.data;
+    if (!wrap || !insight) return;
+    closeDailyInsight();
+
+    const pop = document.createElement('div');
+    pop.className = 'daily-insight-pop';
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', 'Note of the day');
+    const canTranslate = !!(insight.titleTr && insight.bodyTr);
+    pop.innerHTML = `
+        <button type="button" class="daily-insight-close" title="Close" aria-label="Close">${icon('x')}</button>
+        <span class="daily-insight-label">${icon('info')} <span class="daily-insight-label-text"></span></span>
+        <strong class="daily-insight-title"></strong>
+        <p class="daily-insight-body"></p>
+        <div class="daily-insight-footer">
+            <span class="daily-insight-more">Tap to read more</span>
+            ${canTranslate ? `<button type="button" class="daily-insight-translate">${icon('languages')}</button>` : ''}
+        </div>`;
+    pop.addEventListener('click', () => expandDailyInsight(pop));
+    pop.querySelector('.daily-insight-close').addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeDailyInsight();
+    });
+    pop.querySelector('.daily-insight-translate')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const next = readStorage(DAILY_INSIGHT_LANG_KEY) === 'tr' ? 'en' : 'tr';
+        writeStorage(DAILY_INSIGHT_LANG_KEY, next);
+        renderDailyInsightText(pop);
+    });
+    renderDailyInsightText(pop);
+    wrap.appendChild(pop);
+    document.getElementById('dailyInsightBtn')?.setAttribute('aria-expanded', 'true');
+    if (expanded) expandDailyInsight(pop);
+}
+
+function renderDailyInsightText(pop) {
+    const insight = DailyInsight.data;
+    const turkish = readStorage(DAILY_INSIGHT_LANG_KEY) === 'tr' && !!insight.titleTr && !!insight.bodyTr;
+    pop.querySelector('.daily-insight-label-text').textContent = turkish ? 'Günün notu' : 'Note of the day';
+    pop.querySelector('.daily-insight-title').textContent = turkish ? insight.titleTr : insight.title;
+    pop.querySelector('.daily-insight-body').textContent = turkish ? insight.bodyTr : insight.body;
+    pop.querySelector('.daily-insight-more').textContent = turkish ? 'Devamını okumak için dokun' : 'Tap to read more';
+    const translateBtn = pop.querySelector('.daily-insight-translate');
+    if (translateBtn) {
+        const label = turkish ? 'Show in English' : 'Türkçe göster';
+        translateBtn.title = label;
+        translateBtn.setAttribute('aria-label', label);
+        translateBtn.setAttribute('aria-pressed', String(turkish));
+    }
+    pop.lang = turkish ? 'tr' : 'en';
+}
+
+function expandDailyInsight(pop) {
+    if (pop.classList.contains('is-expanded')) return;
+    pop.classList.add('is-expanded');
+    writeStorage(DAILY_INSIGHT_READ_KEY, DailyInsight.data.date);
+    updateDailyInsightDot();
+}
+
+function closeDailyInsight() {
+    document.querySelector('.daily-insight-pop')?.remove();
+    document.getElementById('dailyInsightBtn')?.setAttribute('aria-expanded', 'false');
 }
 
 function switchToRegister() { closeLoginModal(); openRegisterModal(); }
@@ -2013,33 +2167,45 @@ function createCardHtml(card, colId, currentUserId, isResultColumn = false) {
     `;
 }
 
+// "2026-12-06" alone parses as UTC midnight, which is the previous day west of UTC; read it as a local date.
+function parseLocalDate(value) {
+    const ymd = formatDateInput(value);
+    const [y, m, d] = ymd.split('-').map(Number);
+    return ymd ? new Date(y, m - 1, d) : new Date(NaN);
+}
+
 function dueChipHtml(card) {
-    if (!card.dueDate) return '';
+    if (!card.dueDate) {
+        if (!card.startDate) {
+            return `<span class="due-chip due-chip--none">${icon('calendar')}No due date</span>`;
+        }
+        const start = parseLocalDate(card.startDate);
+        const startLabel = start.toLocaleDateString(UI_LOCALE, { day: 'numeric', month: 'short' });
+        const startFull = start.toLocaleDateString(UI_LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
+        return `<span class="due-chip" title="Starts ${escapeHtml(startFull)}">${icon('calendar')}Starts ${escapeHtml(startLabel)}</span>`;
+    }
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const due = new Date(card.dueDate);
-    due.setHours(0, 0, 0, 0);
+    const due = parseLocalDate(card.dueDate);
     const days = Math.round((due - today) / 86400000);
 
     const fullDate = due.toLocaleDateString(UI_LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
     let kind = '';
     let name = 'calendar';
     let label = due.toLocaleDateString(UI_LOCALE, { day: 'numeric', month: 'short' });
-    let style = '';
 
     if (days < 0) {
         kind = 'overdue';
         name = 'calendar-x';
         label = days === -1 ? '1 day overdue' : `${-days} days overdue`;
-    } else if (days === 0 || (card.warningDays > 0 && days <= card.warningDays)) {
+    } else if (days <= 1) {
         kind = 'soon';
         name = 'calendar-clock';
-        label = days === 0 ? 'Due today' : days === 1 ? 'Due tomorrow' : `${days} days left`;
-        if (isSafeHexColor(card.highlightColor)) style = ` style="--chip-color:${card.highlightColor}"`;
+        label = days === 0 ? 'Due today' : 'Due tomorrow';
     }
 
-    return `<span class="due-chip${kind ? ` due-chip--${kind}` : ''}"${style} title="Due ${escapeHtml(fullDate)}">${icon(name)}${escapeHtml(label)}</span>`;
+    return `<span class="due-chip${kind ? ` due-chip--${kind}` : ''}" title="Due ${escapeHtml(fullDate)}">${icon(name)}${escapeHtml(label)}</span>`;
 }
 
 // Returns true on success, false when the server refused, null on a network/HTTP failure.
@@ -2633,7 +2799,7 @@ function demoColumns() {
         const d = new Date();
         d.setHours(12, 0, 0, 0);
         d.setDate(d.getDate() + days);
-        return d.toISOString();
+        return formatDateInput(d);
     };
     const card = (id, title, extra = {}) => ({ id, title, desc: '', assigneeId: null, ...extra });
 
@@ -2647,13 +2813,13 @@ function demoColumns() {
         },
         {
             id: 2, title: 'In Progress', isResultColumn: false, cards: [
-                card(201, 'Design the landing page', { desc: 'Cards turn yellow as the due date gets close.', dueDate: dueIn(1), warningDays: 3, highlightColor: '#f59e0b', assigneeAvatar: 'Felix', assigneeName: 'Felix' }),
+                card(201, 'Design the landing page', { desc: 'Cards due today or tomorrow are highlighted.', dueDate: dueIn(1), assigneeAvatar: 'Felix', assigneeName: 'Felix' }),
                 card(202, 'Fix the login bug', { desc: 'Overdue cards are marked in red.', dueDate: dueIn(-2), assigneeAvatar: 'Jasper', assigneeName: 'Jasper' })
             ]
         },
         {
             id: 3, title: 'Review', isResultColumn: false, cards: [
-                card(301, 'Review the pull request', { dueDate: dueIn(0), warningDays: 1, assigneeAvatar: 'Maya', assigneeName: 'Maya' }),
+                card(301, 'Review the pull request', { dueDate: dueIn(0), assigneeAvatar: 'Maya', assigneeName: 'Maya' }),
                 card(302, 'Invite your team', { desc: 'Share a board and see each other\'s changes live.' })
             ]
         },
@@ -3365,17 +3531,11 @@ async function openCardModal(columnId, cardId = null) {
         btnText: isEditMode ? `${UI_ICON.save} Save Changes` : `${UI_ICON.create} Create Card`,
         cardTitle: isEditMode ? (card.title || "") : "",
         desc: isEditMode ? (card.desc || "") : "",
-        date: isEditMode ? formatDateInput(card.dueDate) : todayDateInput(),
-        hasWarning: isEditMode ? (card.warningDays > 0) : false,
-        warningDays: isEditMode ? card.warningDays : 1,
-        color: isEditMode ? (card.highlightColor || '#ff0000') : '#ff0000',
-
-        startDate: isEditMode ? formatDateInput(card.startDate) : todayDateInput(),
+        date: isEditMode ? formatDateInput(card.dueDate) : '',
+        startDate: isEditMode ? formatDateInput(card.startDate) : '',
         calendarColor: isEditMode ? (card.calendarColor || '#3b82f6') : '#3b82f6'
     };
 
-    const warningDisplay = defaults.hasWarning ? 'block' : 'none';
-    const warningChecked = defaults.hasWarning ? 'checked' : '';
 
     let commentsSection = '';
     if (isEditMode) {
@@ -3462,29 +3622,6 @@ async function openCardModal(columnId, cardId = null) {
                     <label for="modal-private-check">Private card: only the creator and assignee can edit</label>
                 </div>
 
-                <div class="kf-check-row">
-                    <input type="checkbox" id="modal-reminder-check" ${warningChecked} ${disabledAttr}>
-                    <label for="modal-reminder-check">Show warning settings</label>
-                </div>
-
-                <div id="warning-area" class="kf-warning-box" style="display:${warningDisplay};">
-                    <p class="kf-warning-note">${icon('triangle-alert')} <b>Note:</b> The card will be highlighted when the due date approaches.</p>
-                    <div class="kf-warning-row">
-                        <div style="flex:2;">
-                            <label class="kf-label-sm" for="modal-days">Reminder days</label>
-                            <select id="modal-days" class="kf-select">
-                                <option value="1" ${defaults.warningDays == 1 ? 'selected' : ''}>1 Day Remaining</option>
-                                <option value="3" ${defaults.warningDays == 3 ? 'selected' : ''}>3 Days Remaining</option>
-                                <option value="7" ${defaults.warningDays == 7 ? 'selected' : ''}>1 Week Remaining</option>
-                            </select>
-                        </div>
-                        <div style="flex:1;">
-                            <label class="kf-label-sm" for="modal-color">Warning color</label>
-                            <input type="color" id="modal-color" class="kf-color" value="${escapeHtml(defaults.color)}">
-                        </div>
-                    </div>
-                </div>
-
                 ${commentsSection}
             </div>
         `,
@@ -3538,14 +3675,6 @@ async function openCardModal(columnId, cardId = null) {
                 });
             }
 
-            const warningCheckbox = document.getElementById('modal-reminder-check');
-            const warningArea = document.getElementById('warning-area');
-            if (warningCheckbox && warningArea) {
-                warningCheckbox.addEventListener('change', (e) => {
-                    warningArea.style.display = e.target.checked ? 'block' : 'none';
-                });
-            }
-
             if (isEditMode) {
                 // Bound once per modal; loadComments only re-renders the list contents.
                 document.getElementById('comments-list')?.addEventListener('click', (e) => {
@@ -3581,53 +3710,33 @@ async function openCardModal(columnId, cardId = null) {
             const title = document.getElementById('modal-title').value.trim();
             const description = quill.root.innerHTML;
             const assigneeId = document.getElementById('modal-assignee').value;
-            const dueDate = document.getElementById('modal-date').value;
-
-            const hasWarning = document.getElementById('modal-reminder-check').checked;
-            const warningDays = hasWarning ? document.getElementById('modal-days').value : 0;
-            const highlightColor = hasWarning ? document.getElementById('modal-color').value : null;
-
+            const dueDate = document.getElementById('modal-date').value || null;
             const startDate = document.getElementById('modal-start-date').value || null;
             const isPrivate = document.getElementById('modal-private-check').checked;
             const calendarColor = document.getElementById('modal-calendar-color').value;
             const columnSelect = document.getElementById('modal-column');
             const targetColumnId = columnSelect ? parseInt(columnSelect.value, 10) : columnId;
 
-            if (!dueDate) {
-                Swal.showValidationMessage('Due Date is required');
-                return false;
-            }
-
-            if (startDate && startDate > dueDate) {
+            if (startDate && dueDate && startDate > dueDate) {
                 Swal.showValidationMessage('Start Date cannot be after the Due Date');
                 return false;
             }
 
             return {
-                title, description, assigneeId, dueDate, warningDays, highlightColor,
+                title, description, assigneeId, dueDate,
                 startDate, calendarColor, targetColumnId, isPrivate
             };
         }
     });
 
     if (formValues && canEdit) {
-        let startDate = formValues.startDate;
-        if (isEditMode) {
-            // Keep the stored start date when the field is left empty on a saved card.
-            if (!startDate && card?.startDate) {
-                startDate = formatDateInput(card.startDate);
-            }
-        } else if (!startDate) {
-            startDate = todayDateInput();
-        }
-
         const payload = {
             title: formValues.title,
             description: formValues.description,
             dueDate: formValues.dueDate,
-            warningDays: parseInt(formValues.warningDays),
-            highlightColor: formValues.highlightColor,
-            startDate,
+            warningDays: 0,
+            highlightColor: null,
+            startDate: formValues.startDate,
             calendarColor: formValues.calendarColor,
             assigneeId: formValues.assigneeId ? parseInt(formValues.assigneeId) : 0,
             isPrivate: formValues.isPrivate,

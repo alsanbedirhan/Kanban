@@ -79,9 +79,9 @@ namespace Kanban.Models
         public string HighlightColor { get; set; }
         public string? Title { get; set; }
         public string Description { get; set; }
-        public DateOnly DueDate { get; set; }
+        public DateOnly? DueDate { get; set; }
         public long AssigneeId { get; set; }
-        public DateOnly StartDate { get; set; }
+        public DateOnly? StartDate { get; set; }
         public string CalendarColor { get; set; }
         public bool IsPrivate { get; set; }
     }
@@ -170,7 +170,7 @@ namespace Kanban.Models
         public string Title { get; set; }
         public string Desc { get; set; }
         public int Order { get; set; }
-        public DateOnly DueDate { get; set; }
+        public DateOnly? DueDate { get; set; }
         public DateOnly? StartDate { get; set; }
         public int WarningDays { get; set; }
         public string HighlightColor { get; set; }

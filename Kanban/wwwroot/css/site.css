@@ -188,6 +188,7 @@
 .calendar-panel {
     display: none;
     padding: 12px;
+    margin-bottom: 20px;
     flex: 1;
     min-height: 0;
     overflow: hidden;
@@ -921,16 +922,6 @@ input::-ms-reveal, input::-ms-clear {
         flex: 1 1 100%;
     }
 
-    .kf-warning-row {
-        flex-direction: column;
-        align-items: stretch;
-    }
-
-        .kf-warning-row > div {
-            flex: none !important;
-            width: 100%;
-        }
-
     .kf-comment-form {
         flex-wrap: wrap;
         gap: 8px;
@@ -1289,6 +1280,187 @@ input::-ms-reveal, input::-ms-clear {
 .board-actions-menu {
     position: relative;
     flex-shrink: 0;
+}
+
+.daily-insight {
+    position: relative;
+    flex-shrink: 0;
+}
+
+    .daily-insight .notification-badge {
+        top: 4px;
+        right: 4px;
+    }
+
+.daily-insight-pop {
+    position: absolute;
+    top: calc(100% + 12px);
+    right: 0;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: min(340px, calc(100vw - 32px));
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    background: var(--surface);
+    color: var(--text-dark);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+    cursor: pointer;
+    animation: daily-insight-in 0.18s ease-out;
+}
+
+    .daily-insight-pop::before {
+        content: "";
+        position: absolute;
+        top: -7px;
+        right: 14px;
+        width: 12px;
+        height: 12px;
+        background: var(--surface);
+        border-left: 1px solid var(--border-color);
+        border-top: 1px solid var(--border-color);
+        transform: rotate(45deg);
+    }
+
+    .daily-insight-pop.is-expanded {
+        cursor: default;
+    }
+
+.daily-insight-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--primary-text);
+}
+
+.daily-insight-title {
+    font-size: 1rem;
+    line-height: 1.35;
+}
+
+.daily-insight-body {
+    display: none;
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: var(--text-muted);
+}
+
+.daily-insight-more {
+    font-size: 12px;
+    color: var(--text-subtle);
+}
+
+.daily-insight-close {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+    .daily-insight-close:hover {
+        background: var(--surface-hover);
+        color: var(--text-dark);
+    }
+
+    .daily-insight-close .icon {
+        width: 16px;
+        height: 16px;
+    }
+
+.daily-insight-label,
+.daily-insight-title {
+    padding-right: 28px;
+}
+
+.daily-insight-footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.daily-insight-translate {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    margin-left: auto;
+    padding: 0;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background: var(--surface-muted);
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+    .daily-insight-translate:hover,
+    .daily-insight-translate[aria-pressed="true"] {
+        border-color: var(--primary-color);
+        background: var(--primary-soft);
+        color: var(--primary-text);
+    }
+
+    .daily-insight-translate .icon {
+        width: 16px;
+        height: 16px;
+    }
+
+.daily-insight-pop.is-expanded .daily-insight-body {
+    display: block;
+}
+
+.daily-insight-pop.is-expanded .daily-insight-more {
+    display: none;
+}
+
+/* Too little room left of the button on phones, so the note spans the header instead. */
+@media (max-width: 768px) {
+    #kanflowheader {
+        position: relative;
+    }
+
+    .daily-insight {
+        position: static;
+    }
+
+    .daily-insight-pop {
+        left: 0;
+        right: 0;
+        width: auto;
+    }
+
+        .daily-insight-pop::before {
+            display: none;
+        }
+}
+
+@keyframes daily-insight-in {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
 }
 
 @media (min-width: 769px) {
@@ -1901,13 +2073,18 @@ body.legal-body {
     }
 
 .due-chip--soon {
-    background: var(--chip-color, #fef3c7);
+    background: #fef3c7;
     color: #78350f;
 }
 
 .due-chip--overdue {
     background: var(--danger-soft);
     color: var(--danger-text);
+}
+
+.due-chip--none {
+    color: var(--text-subtle);
+    font-weight: 500;
 }
 
 .card-lock {
@@ -3031,15 +3208,19 @@ body.legal-body {
         opacity: 0.6;
     }
 
+/* Drag the bottom-right corner to make the description taller. */
 .kf-editor {
     height: 130px;
+    min-height: 90px;
+    max-height: 70vh;
+    resize: vertical;
+    overflow: hidden;
     background: var(--surface);
     border-radius: 0 0 var(--radius-sm) var(--radius-sm);
 }
 
 .kf-form--readonly .kf-editor {
     background: var(--surface-muted);
-    pointer-events: none;
 }
 
 .kf-check-row {
@@ -3064,42 +3245,6 @@ body.legal-body {
 .kf-form--readonly .kf-check-row label {
     color: var(--text-subtle);
     cursor: not-allowed;
-}
-
-.kf-warning-box {
-    padding: 12px;
-    border: 1px dashed var(--danger-border);
-    border-radius: var(--radius-sm);
-    background: var(--danger-soft);
-}
-
-.kf-form--readonly .kf-warning-box {
-    opacity: 0.6;
-    pointer-events: none;
-}
-
-.kf-warning-note {
-    margin-bottom: 10px;
-    font-size: 11px;
-    color: var(--danger-text);
-}
-
-.kf-warning-row {
-    display: flex;
-    align-items: flex-end;
-    gap: 10px;
-}
-
-    .kf-warning-row > div {
-        min-width: 0;
-    }
-
-.kf-label-sm {
-    display: block;
-    margin-bottom: 5px;
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--neutral-dark);
 }
 
 /* Comments */
@@ -3266,18 +3411,19 @@ body.legal-body {
     height: 32px;
     padding: 0;
     flex-shrink: 0;
-    border: none;
+    border: 1px solid var(--border-color);
     border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--text-muted);
+    background: var(--surface);
+    color: var(--text-dark);
     cursor: pointer;
     transition: background 0.15s, color 0.15s;
 }
 
     .col-icon-btn:hover,
     .col-icon-btn[aria-expanded="true"] {
-        background: var(--surface-muted);
-        color: var(--text-dark);
+        background: var(--primary-soft);
+        border-color: var(--primary-color);
+        color: var(--primary-text);
     }
 
     .col-icon-btn .icon {
@@ -3430,7 +3576,6 @@ body.legal-body {
 .board-item-title,
 .kf-invite-board,
 .kf-badge,
-.kf-warning-note,
 .save-status {
     display: inline-flex;
     align-items: center;

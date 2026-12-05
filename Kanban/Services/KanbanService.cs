@@ -37,18 +37,15 @@ namespace Kanban.Services
             _time = time;
         }
 
-        public async Task<ServiceResult<BoardCard>> AddCard(long userId, long boardId, long columnId, string? title, string desc, DateOnly dueDate,
-            int warningDays, string highlightColor, long assigneeId, DateOnly startDate, string calendarColor, bool isPrivate)
+        public async Task<ServiceResult<BoardCard>> AddCard(long userId, long boardId, long columnId, string? title, string desc, DateOnly? dueDate,
+            int warningDays, string highlightColor, long assigneeId, DateOnly? startDate, string calendarColor, bool isPrivate)
         {
             var now = _time.LocalNow();
-            if (dueDate == default)
-            {
-                return ServiceResult<BoardCard>.Fail("Due date is required.");
-            }
             if (dueDate < DateOnly.FromDateTime(now.Date))
             {
                 return ServiceResult<BoardCard>.Fail("Due date cannot be in the past.");
             }
+            if (dueDate is null) warningDays = 0;
             if (warningDays < 0 || warningDays > MaxWarningDays)
             {
                 return ServiceResult<BoardCard>.Fail("Invalid reminder days.");
@@ -359,7 +356,12 @@ namespace Kanban.Services
                     return ServiceResult<InviteStatus>.Ok(InviteStatus.ERROR);
                 }
                 var i = await _userRepository.GetInvite(v.InviteId);
-                if (i == null || i.IsAccepted || v.Email != i.Email || v.BoardId != i.BoardId)
+                if (i == null || i.IsAccepted || i.IsUsed || v.Email != i.Email || v.BoardId != i.BoardId)
+                {
+                    return ServiceResult<InviteStatus>.Ok(InviteStatus.ERROR);
+                }
+                // Same rule as WorkInvite: a removed inviter's links stop working.
+                if (!await _kanbanRepository.ValidateBoardWithBoardId(i.SenderUserId, i.BoardId))
                 {
                     return ServiceResult<InviteStatus>.Ok(InviteStatus.ERROR);
                 }
@@ -450,8 +452,8 @@ namespace Kanban.Services
             return ServiceResult<BoardRefreshResultModel>.Ok(await _kanbanRepository.GetBoardVersion(boardId));
         }
 
-        public async Task<ServiceResult> UpdateCard(long userId, long boardId, long cardId, string? title, string desc, DateOnly dueDate, int warningDays, string highlightColor,
-            long assigneeId, DateOnly startDate, string calendarColor, bool isPrivate)
+        public async Task<ServiceResult> UpdateCard(long userId, long boardId, long cardId, string? title, string desc, DateOnly? dueDate, int warningDays, string highlightColor,
+            long assigneeId, DateOnly? startDate, string calendarColor, bool isPrivate)
         {
             if (!await _kanbanRepository.ValidateBoardWithBoardId(userId, boardId) || !await _kanbanRepository.ValidateBoardCard(boardId, cardId, userId))
             {
@@ -463,10 +465,8 @@ namespace Kanban.Services
                 return ServiceResult.Fail("Assignee must be a member of this board.");
             }
 
-            if (dueDate == default)
-            {
-                return ServiceResult.Fail("Due date is required.");
-            }
+            // A reminder counts down to the due date, so it is dropped when there is none.
+            if (dueDate is null) warningDays = 0;
             if (warningDays < 0 || warningDays > MaxWarningDays)
             {
                 return ServiceResult.Fail("Invalid reminder days.");

@@ -81,12 +81,19 @@ namespace Kanban.Repositories
             });
 
             var l = await _context.UserInvites.Where(x => x.Email == user.Email && x.IsAccepted && !x.IsUsed).ToListAsync();
+            // Only invites whose sender is still on the (active) board grant access.
+            var validBoardIds = await _context.UserInvites
+                .Where(x => x.Email == user.Email && x.IsAccepted && !x.IsUsed
+                    && _context.BoardMembers.Any(m => m.BoardId == x.BoardId && m.UserId == x.SenderUserId && m.IsActive && m.Board.IsActive))
+                .Select(x => x.BoardId)
+                .Distinct()
+                .ToListAsync();
 
             if (l.Any())
             {
-                await _context.BoardMembers.AddRangeAsync(l.Select(bid => new BoardMember
+                await _context.BoardMembers.AddRangeAsync(validBoardIds.Select(boardId => new BoardMember
                 {
-                    BoardId = bid.BoardId,
+                    BoardId = boardId,
                     RoleCode = "MEMBER",
                     IsActive = true,
                     UserId = user.Id
@@ -113,7 +120,7 @@ namespace Kanban.Repositories
             var (start, end) = Today();
             return await _context.UserInvites.CountAsync(x => x.Email == email && x.CreatedAt >= start && x.CreatedAt < end);
         }
-        public async Task SaveVerifyCode(string email, string code)
+        public async Task SaveVerifyCode(string email, string code, bool isUsed = false)
         {
             var now = _time.LocalNow();
             var uv = new UserVerification
@@ -121,7 +128,8 @@ namespace Kanban.Repositories
                 ExpiresAt = now.AddMinutes(5),
                 Email = email,
                 Code = code,
-                CreatedAt = now
+                CreatedAt = now,
+                IsUsed = isUsed
             };
             await _context.UserVerifications.AddAsync(uv);
             await SaveContext();

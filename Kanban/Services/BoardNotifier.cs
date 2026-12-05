@@ -7,6 +7,7 @@ namespace Kanban.Services
     {
         Task BoardChanged(long boardId);
         Task UserUpdatesChanged(long userId);
+        Task MemberRemoved(long boardId, long userId);
     }
 
     public class BoardNotifier : IBoardNotifier
@@ -39,6 +40,16 @@ namespace Kanban.Services
 
         public Task UserUpdatesChanged(long userId) =>
             Send(() => _hub.Clients.User(userId.ToString()).SendAsync("UpdatesChanged"));
+
+        // One last ping lets an open tab reload and find out it lost access, then the connections leave the group.
+        public Task MemberRemoved(long boardId, long userId) =>
+            Send(async () =>
+            {
+                var connections = BoardHub.GetConnections(userId);
+                if (connections.Count == 0) return;
+                await _hub.Clients.Clients(connections).SendAsync("BoardChanged", boardId);
+                await Task.WhenAll(connections.Select(id => _hub.Groups.RemoveFromGroupAsync(id, BoardHub.BoardGroup(boardId))));
+            });
 
         private async Task Send(Func<Task> send)
         {

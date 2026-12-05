@@ -113,7 +113,7 @@ namespace Kanban.Repositories
             await _notifier.UserUpdatesChanged(userId);
         }
 
-        public async Task<BoardCard> AddCard(long userId, long boardId, long columnId, string title, string desc, DateOnly dueDate, int warningDays, string highlightColor, long assigneeId, DateOnly startDate, string calendarColor, bool isPrivate)
+        public async Task<BoardCard> AddCard(long userId, long boardId, long columnId, string title, string desc, DateOnly? dueDate, int warningDays, string highlightColor, long assigneeId, DateOnly? startDate, string calendarColor, bool isPrivate)
         {
             var b = new BoardCard
             {
@@ -241,6 +241,7 @@ namespace Kanban.Repositories
             {
                 await _context.BoardMembers.Where(bc => bc.BoardId == boardId && bc.UserId == userId && bc.IsActive)
                    .ExecuteUpdateAsync(bc => bc.SetProperty(b => b.IsActive, false));
+                await _notifier.MemberRemoved(boardId, userId);
             }
 
             await TouchBoard(boardId);
@@ -417,6 +418,7 @@ namespace Kanban.Repositories
         {
             await _context.BoardMembers.Where(bc => bc.BoardId == boardId && bc.UserId == userId && bc.IsActive)
                     .ExecuteUpdateAsync(bc => bc.SetProperty(b => b.IsActive, false));
+            await _notifier.MemberRemoved(boardId, userId);
 
             var boardTitle = await GetBoardTitle(boardId);
             await SendNotification(userId, $"You have been removed from board '{boardTitle}'.");
@@ -507,7 +509,7 @@ namespace Kanban.Repositories
             return members;
         }
 
-        public async Task UpdateCard(long userId, long cardId, string title, string desc, DateOnly dueDate, int warningDays, string highlightColor, long assigneeId, DateOnly startDate, string calendarColor, bool isPrivate)
+        public async Task UpdateCard(long userId, long cardId, string title, string desc, DateOnly? dueDate, int warningDays, string highlightColor, long assigneeId, DateOnly? startDate, string calendarColor, bool isPrivate)
         {
             var cardInfo = await _context.BoardCards.Where(x => x.Id == cardId)
                 .Select(c => new { c.AssigneeUserId, c.BoardColumn.BoardId })

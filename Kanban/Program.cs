@@ -18,6 +18,8 @@ using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
+
 static bool IsApiRequest(HttpRequest request) => AuthRecovery.WantsJsonResponse(request);
 
 static async Task RejectPrincipalAsync(CookieValidatePrincipalContext context)
@@ -50,9 +52,10 @@ builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IKanbanRepository, KanbanRepository>();
 builder.Services.AddScoped<IKanbanService, KanbanService>();
 builder.Services.AddScoped<IEmailService, EmailService>();
+builder.Services.AddSingleton<IDailyInsightService, DailyInsightService>();
 builder.Services.AddScoped<IBoardNotifier, BoardNotifier>();
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddSignalR();
+builder.Services.AddSignalR(options => options.MaximumReceiveMessageSize = 4 * 1024);
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddProblemDetails();
 
@@ -399,6 +402,6 @@ app.MapControllerRoute(
     pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
 
-app.MapHub<BoardHub>("/hubs/board");
+app.MapHub<BoardHub>("/hubs/board", options => options.CloseOnAuthenticationExpiration = true);
 
 app.Run();

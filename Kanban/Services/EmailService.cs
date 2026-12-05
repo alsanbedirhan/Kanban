@@ -200,6 +200,37 @@ namespace Kanban.Services
                 maxAttempts: 2, waitForDelivery: false, attemptTimeout: InteractiveAttemptTimeout);
         }
 
+        // Sent instead of a code so sign-up doesn't reveal which emails are registered.
+        public async Task<bool> SendAccountExists(string to)
+        {
+            string html = $@"
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset='utf-8'>
+</head>
+<body style=""font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7f6; margin: 0; padding: 0;"">
+    <div style='max-width: 600px; margin: 40px auto; background-color: #ffffff; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); overflow: hidden;'>
+        <div style='background-color: #4F46E5; color: #ffffff; text-align: center; padding: 30px 20px;'>
+            <h1 style='margin: 0; font-size: 24px; font-weight: 600;'>You already have an account</h1>
+        </div>
+        <div style='padding: 40px 30px; color: #333333; line-height: 1.6; font-size: 16px;'>
+            <p style='margin: 0 0 20px 0;'>Hello,</p>
+            <p style='margin: 0 0 20px 0;'>Someone tried to create a Kanflow account with this email address, but an account already exists.</p>
+            <p style='margin: 0 0 20px 0;'>You can log in at <a href='https://{_emailSettings?.Domain}/' style='color: #4F46E5;'>{_emailSettings?.Domain}</a>. If you forgot your password, use &ldquo;Forgot password&rdquo; on the login screen.</p>
+            <p style='margin: 0; color: #6b7280; font-size: 14px;'>If this wasn't you, you can safely ignore this email.</p>
+        </div>
+        <div style='background-color: #f9fafb; text-align: center; padding: 20px; font-size: 13px; color: #9ca3af; border-top: 1px solid #e5e7eb;'>
+            &copy; {DateTime.Now.Year} Kanflow. All rights reserved.
+        </div>
+    </div>
+</body>
+</html>";
+
+            return await SendEmail(to, "You already have a Kanflow account", html,
+                maxAttempts: 2, waitForDelivery: false, attemptTimeout: InteractiveAttemptTimeout);
+        }
+
         public async Task<bool> SendInvite(string to, string senderFullName, string senderEmail, string boardTitle, string token)
         {
             // User-supplied values; encode before placing them in the HTML body.

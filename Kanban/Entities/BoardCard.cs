@@ -13,7 +13,7 @@ public partial class BoardCard
     public long CreatedBy { get; set; }
     public DateTime? CreatedAt { get; set; }
     public int OrderNo { get; set; }
-    public DateOnly DueDate { get; set; }
+    public DateOnly? DueDate { get; set; }
     public int WarningDays { get; set; }
     public string? HighlightColor { get; set; }
     public long? AssigneeUserId { get; set; }

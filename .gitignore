@@ -363,4 +363,5 @@ MigrationBackup/
 FodyWeavers.xsd
 /Kanban/appsettings.Development.json
 /Kanban/App_Data/DataProtection-Keys/
+/Kanban/App_Data/daily-insight.json
 /Kanban/DataProtection-Keys

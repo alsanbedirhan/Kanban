@@ -34,7 +34,7 @@ namespace Kanban.Repositories
         Task SaveContext();
         Task<User> Create(User user);
         Task<int> VerifyCountToday(string email);
-        Task SaveVerifyCode(string email, string code);
+        Task SaveVerifyCode(string email, string code, bool isUsed = false);
         Task SetCodeUsed(long id);
         Task<UserVerification?> GetLastVerify(string email);
         Task<List<QuickNoteResultModel>> GetQuickNotes(long userId);
