@@ -24,6 +24,8 @@
     --surface-hover: #eef1f5;
     --surface-overlay: rgba(255, 255, 255, 0.55);
     --primary-text: #124d26;
+    --accent-soft: #e3eefa;
+    --accent-text: #22548a;
     --danger-text: #c53030;
     --brand-text-gradient: linear-gradient(90deg, #1a9d6b 0%, #1597b8 55%, #1b6fd1 100%);
     --subtle-hover: rgba(0, 0, 0, 0.06);
@@ -68,7 +70,7 @@
 .header-actions {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
 }
 
 .icon {
@@ -121,19 +123,20 @@
         cursor: pointer;
     }
 
+/* Toolbar buttons and the note-of-the-day button share one size and one gap. */
 .board-toolbar {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 10px;
     flex-shrink: 0;
 }
 
 .board-toolbar .btn {
-    padding: 8px 10px;
+    padding: 0;
     font-size: 1.1rem;
     line-height: 1;
-    min-width: 38px;
-    min-height: 38px;
+    width: 40px;
+    height: 40px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1288,9 +1291,29 @@ input::-ms-reveal, input::-ms-clear {
 }
 
     .daily-insight .notification-badge {
-        top: 4px;
-        right: 4px;
+        top: -3px;
+        right: -3px;
     }
+
+.daily-insight-btn {
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--border-color);
+    background: var(--surface);
+    transition: background 0.2s, border-color 0.2s;
+}
+
+    .daily-insight-btn:hover,
+    .daily-insight-btn[aria-expanded="true"] {
+        border-color: var(--primary-color);
+        background: var(--surface-hover);
+    }
+@media (max-width: 768px) {
+    .daily-insight-btn {
+        width: 38px;
+        height: 38px;
+    }
+}
 
 .daily-insight-pop {
     position: absolute;
@@ -1467,6 +1490,15 @@ input::-ms-reveal, input::-ms-clear {
     .board-actions-menu {
         display: none;
     }
+
+    /* Toolbar to info button gets the same 10px as the toolbar; the logo side keeps 15px. */
+    .topbar:has(.topbar-board:not(.u-hidden)) {
+        column-gap: 10px;
+    }
+
+        .topbar:has(.topbar-board:not(.u-hidden)) .topbar-board {
+            margin-left: 5px;
+        }
 }
 
     .board-actions-menu .col-menu-item:disabled {
@@ -2483,8 +2515,8 @@ body.legal-body {
     }
 
 .card-count {
-    background: var(--primary-soft);
-    color: var(--primary-text);
+    background: var(--accent-soft);
+    color: var(--accent-text);
     font-size: 12px;
     font-weight: 700;
     padding: 2px 9px;
@@ -3426,6 +3458,27 @@ body.legal-body {
         color: var(--primary-text);
     }
 
+/* Same look as the green "Add column" button in the board toolbar. */
+.col-add-card-btn {
+    border-color: transparent;
+    background: var(--primary-color);
+    color: #fff;
+    transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+
+    .col-add-card-btn:hover {
+        border-color: transparent;
+        background: var(--primary-dark);
+        color: #fff;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .col-add-card-btn:active {
+        transform: translateY(0) scale(0.97);
+        transition-duration: 0.08s;
+    }
+
     .col-icon-btn .icon {
         width: 18px;
         height: 18px;
@@ -3659,6 +3712,8 @@ body.legal-body {
         --bg-gradient: linear-gradient(90deg, #0f3d20 0%, #124a28 40%, #1a2d55 100%);
         --primary-soft: rgba(40, 159, 81, 0.18);
         --primary-text: #68d391;
+        --accent-soft: rgba(66, 153, 225, 0.18);
+        --accent-text: #63b3ed;
         --danger-soft: rgba(229, 62, 62, 0.14);
         --danger-border: rgba(229, 62, 62, 0.4);
         --danger-text: #fc8181;
@@ -3702,6 +3757,8 @@ body.legal-body {
         --bg-gradient: linear-gradient(90deg, #0f3d20 0%, #124a28 40%, #1a2d55 100%);
         --primary-soft: rgba(40, 159, 81, 0.18);
         --primary-text: #68d391;
+        --accent-soft: rgba(66, 153, 225, 0.18);
+        --accent-text: #63b3ed;
         --danger-soft: rgba(229, 62, 62, 0.14);
         --danger-border: rgba(229, 62, 62, 0.4);
         --danger-text: #fc8181;
